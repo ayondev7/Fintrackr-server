@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CategoryType {
+  EXPENSE
+  REVENUE
+}
+
+model User {
+  id             String   @id @default(uuid())
+  name           String
+  email          String   @unique
+  password       String?
+  image          String?
+  providerId     String?  @unique
+  currency       String   @default("USD")
+  cashBalance    Float    @default(0)
+  bankBalance    Float    @default(0)
+  digitalBalance Float    @default(0)
+  theme          String   @default("light")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  notifyTransactions   Boolean @default(true)
+  notifyBudgetAlerts   Boolean @default(true)
+  notifyMonthlyReports Boolean @default(false)
+
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  deviceTokens DeviceToken[]
+
+  @@index([providerId])
+  @@index([id])
+  @@map("users")
+}
+
+model Category {
+  id        String       @id @default(uuid())
+  userId    String
+  name      String
+  icon      String
+  color     String
+  type      CategoryType
+  isPinned  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@index([userId])
+  @@index([type])
+  @@index([userId, type])
+  @@map("categories")
+}
+
+model Transaction {
+  id                 String    @id @default(uuid())
+  userId             String
+  amount             Float
+  categoryId         String
+  accountType        String    @default("CASH")
+  name               String?
+  description        String?
+  date               DateTime
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([date])
+  @@index([userId, date])
+  @@map("transactions")
+}
+
+model Budget {
+  id             String   @id @default(uuid())
+  userId         String
+  categoryId     String
+  limit          Float
+  spent          Float    @default(0)
+  period         String
+  startDate      DateTime
+  endDate        DateTime
+  alertThreshold Float    @default(80)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  warningAlertSentAt  DateTime?
+  exceededAlertSentAt DateTime?
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([userId, period])
+  @@index([startDate, endDate])
+  @@map("budgets")
+}
+
+model DeviceToken {
+  id            String   @id @default(uuid())
+  userId        String
+  deviceId      String
+  expoPushToken String
+  deviceName    String?
+  platform      String
+  lastActiveAt  DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Allow multiple users to share the same device (same expoPushToken)
+  // Each user can only have one entry per device
+  @@unique([userId, deviceId])
+  @@index([userId])
+  @@index([expoPushToken])
+  @@index([lastActiveAt])
+  @@map("device_tokens")
+}
